@@ -1,0 +1,40 @@
+# Phase 1 GRPO hyperparameters. CLI flags in src/train/grpo.py override these.
+base_model: Qwen/Qwen2.5-1.5B-Instruct
+sft_checkpoint: checkpoints/sft/final
+train_jsonl: data/mind2web/train.jsonl
+output_dir: checkpoints/grpo
+
+lora:
+  rank: 16
+  alpha: 32
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+optimizer:
+  learning_rate: 1.0e-6
+  lr_scheduler: cosine
+
+training:
+  batch_size: 2
+  grad_accum: 8
+  max_steps: 500
+  save_steps: 50
+  bf16: true
+  gradient_checkpointing: true
+
+grpo:
+  num_generations: 4
+  kl_beta: 0.04
+  temperature: 1.0
+  max_prompt_length: 10240
+  max_completion_length: 64
+
+seed: 42
+wandb_project: web-agent-rl
+wandb_run_name: grpo-qwen2.5-1.5b-mind2web
