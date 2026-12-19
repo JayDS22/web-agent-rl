@@ -1,0 +1,36 @@
+# Phase 1 SFT hyperparameters. CLI flags in src/train/sft.py override these.
+base_model: Qwen/Qwen2.5-1.5B-Instruct
+train_jsonl: data/mind2web/train.jsonl
+output_dir: checkpoints/sft
+
+lora:
+  rank: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+optimizer:
+  learning_rate: 5.0e-5
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+
+training:
+  batch_size: 4
+  grad_accum: 4
+  num_epochs: 3
+  max_seq_len: 10240
+  save_steps: 50
+  bf16: true
+  gradient_checkpointing: true
+
+seed: 42
+wandb_project: web-agent-rl
+wandb_run_name: sft-qwen2.5-1.5b-mind2web

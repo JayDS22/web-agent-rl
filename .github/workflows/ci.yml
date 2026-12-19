@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-typecheck-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install lint + test deps only (no torch/trl/vllm in CI)
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            "pydantic==2.9.*" \
+            "pytest==8.3.*" \
+            "pytest-cov==6.0.*" \
+            "ruff==0.7.*" \
+            "mypy==1.13.*" \
+            "beautifulsoup4==4.12.*" \
+            "lxml==5.3.*" \
+            "types-beautifulsoup4"
+
+      - name: ruff check
+        run: ruff check .
+
+      - name: ruff format check
+        run: ruff format --check .
+
+      - name: mypy
+        env:
+          MYPY_FORCE_COLOR: "1"
+        run: mypy src tests
+
+      - name: pytest (no-gpu, no-torch markers)
+        env:
+          WANDB_MODE: disabled
+        run: pytest -m "not gpu" --ignore=tests/integration

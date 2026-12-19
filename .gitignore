@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.env
+
+# Testing
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# Training artifacts (large, regenerable, NEVER commit)
+checkpoints/
+wandb/
+data/mind2web/*.jsonl
+!data/mind2web/.gitkeep
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets
+*.pem
+.hf-token
+.venv-ci/

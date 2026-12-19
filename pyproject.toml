@@ -1,0 +1,70 @@
+[project]
+name = "web-agent-rl"
+version = "0.1.0"
+description = "GRPO-trained small-model action policy for web navigation. Phase 1: Qwen2.5-1.5B LoRA on Mind2Web."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Jay Guwalani", email = "jguwalan@umd.edu" }]
+requires-python = ">=3.11"
+
+dependencies = [
+    "torch==2.5.*",
+    "transformers==4.46.*",
+    "trl==0.11.*",
+    "peft==0.13.*",
+    "datasets==3.0.*",
+    "accelerate==1.0.*",
+    "vllm==0.6.*",
+    "wandb==0.18.*",
+    "pydantic==2.9.*",
+    "openai==1.52.*",
+    "huggingface-hub==0.26.*",
+    "tiktoken==0.8.*",
+    "beautifulsoup4==4.12.*",
+    "lxml==5.3.*",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.*",
+    "pytest-cov==6.0.*",
+    "ruff==0.7.*",
+    "mypy==1.13.*",
+    "types-beautifulsoup4",
+]
+
+[project.urls]
+Homepage = "https://github.com/JayDS22/web-agent-rl"
+Issues = "https://github.com/JayDS22/web-agent-rl/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+exclude = ["tests/fixtures/"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: tests that require a GPU (skipped by default in CI)",
+]
+addopts = "-ra --strict-markers"
