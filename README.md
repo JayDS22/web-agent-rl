@@ -100,6 +100,15 @@ ruff check . && ruff format --check .
 mypy src tests
 ```
 
+**CPU dry-run of the full training path (no GPU, exercises SFT + GRPO + eval end-to-end against a tiny random model and the fixture trajectories; ~30 s, catches API drift before you burn GPU time):**
+
+```bash
+python -m venv .venv-smoke
+source .venv-smoke/bin/activate
+pip install -e .
+WANDB_MODE=disabled python scripts/cpu_smoke.py
+```
+
 **Full pipeline (requires 1x H100 80 GB or 4x A100 40 GB):**
 
 ```bash
