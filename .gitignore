@@ -24,6 +24,9 @@ checkpoints/
 wandb/
 data/mind2web/*.jsonl
 !data/mind2web/.gitkeep
+results/logs/*.out
+results/logs/*.err
+!results/logs/.gitkeep
 
 # Local tooling
 .DS_Store

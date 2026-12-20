@@ -1,0 +1,92 @@
+#!/bin/bash
+# Zaratan HPC Slurm template for the Phase 1 training pipeline.
+#
+# Conventions match the InfraRL Zaratan setup Jay has used before:
+#   - submit with --account=YOUR_ACCOUNT on the sbatch CLI
+#   - pre-existing .venv/ (or activated Conda) does the install, NOT the job
+#   - results/logs/ holds Slurm output per convention
+#   - no module load; interpreter comes from .venv/bin/python
+#
+# One-time setup (on the Zaratan login node, from the checkout root):
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   pip install -e .
+#   huggingface-cli login
+#   wandb login
+#   mkdir -p results/logs
+#
+# Submit (every run):
+#   sbatch --account=YOUR_ACCOUNT sbatch/train.slurm
+#
+# Monitor:
+#   squeue -u $USER
+#   tail -f results/logs/web-agent-rl-<jobid>.out
+
+#SBATCH --job-name=web-agent-rl
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:a100:1
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=64G
+#SBATCH --time=08:00:00
+#SBATCH --output=results/logs/%x-%j.out
+#SBATCH --error=results/logs/%x-%j.err
+
+set -euo pipefail
+: "${SLURM_JOB_ID:?Slurm compute allocation required (submit via sbatch, not direct exec)}"
+
+# ---- env hygiene (matches InfraRL conventions) ----
+export PYTHONDONTWRITEBYTECODE=1
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:?}"
+export MKL_NUM_THREADS="$OMP_NUM_THREADS"
+export OPENBLAS_NUM_THREADS="$OMP_NUM_THREADS"
+export TOKENIZERS_PARALLELISM=false
+
+# ---- scratch cache (Zaratan home has small quota; route HF/wandb to scratch) ----
+export HF_HOME="/scratch/zt1/project/$SLURM_JOB_ACCOUNT/user/$USER/hf-cache"
+export TRANSFORMERS_CACHE="$HF_HOME/transformers"
+export HF_DATASETS_CACHE="$HF_HOME/datasets"
+export WANDB_DIR="/scratch/zt1/project/$SLURM_JOB_ACCOUNT/user/$USER/wandb"
+mkdir -p "$HF_HOME" "$WANDB_DIR"
+
+# ---- interpreter selection (InfraRL pattern) ----
+project="$(git -C "${SLURM_SUBMIT_DIR:?}" rev-parse --show-toplevel)"
+cd "$project"
+
+if [[ -n "${WEBAGENTRL_PYTHON:-}" ]]; then
+    interpreter="$WEBAGENTRL_PYTHON"
+elif [[ -x "$project/.venv/bin/python" ]]; then
+    interpreter="$project/.venv/bin/python"
+elif [[ -n "${CONDA_PREFIX:-}" && -x "$CONDA_PREFIX/bin/python" ]]; then
+    interpreter="$CONDA_PREFIX/bin/python"
+else
+    echo 'ERROR: no interpreter. Create .venv/ or activate a Conda env on the login node first.' >&2
+    exit 2
+fi
+[[ "$interpreter" == /* && -x "$interpreter" ]] || { echo "bad interpreter: $interpreter" >&2; exit 2; }
+export PATH="$(dirname "$interpreter"):$PATH"
+
+# ---- node info (useful for post-mortems) ----
+echo "job: $SLURM_JOB_ID on $(hostname)"
+echo "account: $SLURM_JOB_ACCOUNT"
+echo "interpreter: $interpreter"
+nvidia-smi
+echo "start: $(date -Iseconds)"
+
+# ---- auth sanity (fail fast with a clear message; checked on compute, not login) ----
+if ! "$interpreter" -c 'from huggingface_hub import HfApi; HfApi().whoami()' > /dev/null 2>&1; then
+    echo 'ERROR: huggingface_hub cannot auth. Run `huggingface-cli login` on the login node first.' >&2
+    exit 2
+fi
+
+# ---- hardware readiness ----
+"$interpreter" -c "import torch; assert torch.cuda.is_available(), 'CUDA not visible'; print(torch.cuda.get_device_name(0))"
+
+# ---- pipeline ----
+export WANDB_PROJECT=web-agent-rl
+bash scripts/full_pipeline.sh
+
+# ---- post ----
+echo "end: $(date -Iseconds)"
+du -sh "$HF_HOME" "$WANDB_DIR" 2>/dev/null || true
