@@ -26,9 +26,16 @@ GRPO-trained small-model action policy for web navigation. A Rust-port-style nar
 
 ## Why this exists
 
-Perplexity, xAI Agent Infra, Anthropic, OpenAI Agents, and Cursor hiring screens for agent engineers converge on four skill rails: harness engineering, agent-skills architecture, model training + RL, and browser automation. I have shipped the first, second, and fourth across other repos. This project closes the third: a measured, reproducible, published artifact of training the decision policy for an agent, end to end.
+Agent-engineering job descriptions at Perplexity, xAI Agent Infra, Anthropic Agents, OpenAI Agents, and Cursor converge on four skill rails. This repo is the fourth leg:
 
-The scope is small on purpose. Phase 1 proves the pipeline. Phase 2 scales it.
+| Rail | Representative artifact |
+|---|---|
+| Harness engineering | [`hpc-llm-bench`](https://github.com/JayDS22/hpc-llm-bench), [`claude-tool-use-eval`](https://github.com/JayDS22) |
+| Agent-skills / plugin architecture | [`apap-mcp-service-layer`](https://github.com/JayDS22/apap-mcp-service-layer), [`accord-project-mcp`](https://github.com/JayDS22) |
+| Browser automation | [`comet-shaped-web-agent`](https://github.com/JayDS22) |
+| **Model training + RL** (this repo) | Phase 1: Qwen2.5-1.5B SFT + GRPO on Mind2Web |
+
+The scope is small on purpose. Phase 1 proves the pipeline against a public dataset with a deterministic reward, one GPU, under a day of wall-clock. Phase 2 scales. Methodology discipline (pre-registered ablations, honest null-result path) is documented in [`METHODOLOGY.md`](./METHODOLOGY.md) rather than retrofitted after results come in.
 
 ---
 
@@ -109,7 +116,7 @@ pip install -e .
 WANDB_MODE=disabled python scripts/cpu_smoke.py
 ```
 
-**Full pipeline (requires 1x H100 80 GB or 4x A100 40 GB):**
+**Full pipeline (requires 1x A100 80 GB or 1x H100 80 GB):**
 
 ```bash
 huggingface-cli login
@@ -117,7 +124,30 @@ wandb login
 bash scripts/full_pipeline.sh
 ```
 
-Expected wall-clock on 1x H100: 4-6 hours total (data prep 2 min, SFT 1-2h, GRPO 2-3h, eval 30 min).
+Expected wall-clock: 4-6 hours on H100, 5-7 hours on A100 80 GB (data prep 2 min, SFT 1-2h, GRPO 2-3h, eval 30 min).
+
+**On UMD Zaratan HPC (Slurm):**
+
+One-time setup on the login node from the checkout root:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+huggingface-cli login
+wandb login
+mkdir -p results/logs
+```
+
+Submit (every run; pass the allocation at submit time, InfraRL convention):
+
+```bash
+sbatch --account=YOUR_ACCOUNT sbatch/train.slurm
+squeue -u $USER
+tail -f results/logs/web-agent-rl-<jobid>.out
+```
+
+`sbatch/train.slurm` is parameterized for the Zaratan `gpu` partition with `--gres=gpu:a100:1`, routes HF/wandb caches to `/scratch/zt1/project/$SLURM_JOB_ACCOUNT/user/$USER/` (Zaratan home quota is too small for a 1.5B base model + checkpoints), picks up the interpreter from `.venv/bin/python` (or `$CONDA_PREFIX` or `$WEBAGENTRL_PYTHON`), and fails fast on the compute node with a clear message if HuggingFace auth is missing.
 
 ---
 
