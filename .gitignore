@@ -34,3 +34,4 @@ data/mind2web/*.jsonl
 *.pem
 .hf-token
 .venv-ci/
+.venv-smoke/
