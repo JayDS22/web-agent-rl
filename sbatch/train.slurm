@@ -49,10 +49,15 @@ export OPENBLAS_NUM_THREADS="$OMP_NUM_THREADS"
 export TOKENIZERS_PARALLELISM=false
 
 # ---- scratch cache (Zaratan home has small quota; route HF/wandb to scratch) ----
-export HF_HOME="/scratch/zt1/project/$SLURM_JOB_ACCOUNT/user/$USER/hf-cache"
+# Zaratan scratch project dir strips the allocation suffix: slurm account
+# `sussman-lab-aac`/`sussman-lab-cmsc` both map to `/scratch/zt1/project/sussman-lab`.
+# Override with WEBAGENTRL_SCRATCH_PROJECT when running on a cluster where the
+# scratch dir matches the slurm account name 1:1.
+scratch_project="${WEBAGENTRL_SCRATCH_PROJECT:-${SLURM_JOB_ACCOUNT%-*}}"
+export HF_HOME="/scratch/zt1/project/$scratch_project/user/$USER/hf-cache"
 export TRANSFORMERS_CACHE="$HF_HOME/transformers"
 export HF_DATASETS_CACHE="$HF_HOME/datasets"
-export WANDB_DIR="/scratch/zt1/project/$SLURM_JOB_ACCOUNT/user/$USER/wandb"
+export WANDB_DIR="/scratch/zt1/project/$scratch_project/user/$USER/wandb"
 mkdir -p "$HF_HOME" "$WANDB_DIR"
 
 # ---- interpreter selection (InfraRL pattern) ----
