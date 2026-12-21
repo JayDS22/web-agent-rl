@@ -1,8 +1,13 @@
 #!/bin/bash
 # Zaratan HPC Slurm template for the Phase 1 training pipeline.
 #
+# Zaratan GPU SKUs: a100 = 40 GB VRAM, h100 = 80 GB VRAM.
+# Qwen2.5-1.5B + LoRA SFT + TRL GRPO fits in A100 40 GB with the config
+# in configs/{sft,grpo}.yaml. Swap --gres to gpu:h100:1 only if GRPO
+# generation OOMs at num_generations=4 on 40 GB.
+#
 # Conventions match the InfraRL Zaratan setup Jay has used before:
-#   - submit with --account=YOUR_ACCOUNT on the sbatch CLI
+#   - submit with --account=sussman-lab-aac (or sussman-lab-cmsc) on the sbatch CLI
 #   - pre-existing .venv/ (or activated Conda) does the install, NOT the job
 #   - results/logs/ holds Slurm output per convention
 #   - no module load; interpreter comes from .venv/bin/python
@@ -16,20 +21,20 @@
 #   mkdir -p results/logs
 #
 # Submit (every run):
-#   sbatch --account=YOUR_ACCOUNT sbatch/train.slurm
+#   sbatch --account=sussman-lab-aac sbatch/train.slurm
 #
 # Monitor:
 #   squeue -u $USER
 #   tail -f results/logs/web-agent-rl-<jobid>.out
 
 #SBATCH --job-name=web-agent-rl
-#SBATCH --partition=gpu
+#SBATCH --partition=gpu-a100
 #SBATCH --gres=gpu:a100:1
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=64G
-#SBATCH --time=08:00:00
+#SBATCH --time=07:00:00
 #SBATCH --output=results/logs/%x-%j.out
 #SBATCH --error=results/logs/%x-%j.err
 
