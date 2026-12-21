@@ -99,11 +99,26 @@ if ! "$interpreter" -c 'from huggingface_hub import HfApi; HfApi().whoami()' > /
     exit 2
 fi
 
-# ---- hardware readiness ----
-"$interpreter" -c "import torch; assert torch.cuda.is_available(), 'CUDA not visible'; print(torch.cuda.get_device_name(0))"
+# ---- outbound HTTPS preflight (compute node network can differ from login) ----
+if ! "$interpreter" -c 'import urllib.request; urllib.request.urlopen("https://huggingface.co", timeout=15).read(16)' > /dev/null 2>&1; then
+    echo 'ERROR: compute node cannot reach https://huggingface.co.' >&2
+    echo 'Fix: pre-download the model/dataset on the login node (HF_HOME=... python -c "from huggingface_hub import snapshot_download; snapshot_download(\"Qwen/Qwen2.5-1.5B-Instruct\")") and set HF_HUB_OFFLINE=1 for the job.' >&2
+    exit 2
+fi
 
-# ---- pipeline ----
+# ---- hardware readiness ----
+"$interpreter" -c "import torch; assert torch.cuda.is_available(), 'CUDA not visible'; print(torch.cuda.get_device_name(0), 'VRAM GB:', round(torch.cuda.get_device_properties(0).total_memory/1e9, 1))"
+
+# ---- pipeline env ----
+# WANDB_MODE: disabled by default so batch runs never try to auth wandb.ai or
+# prompt on stdin. User can force online with `WANDB_MODE=online sbatch ...`.
+export WANDB_MODE="${WANDB_MODE:-disabled}"
 export WANDB_PROJECT=web-agent-rl
+export HF_HUB_DISABLE_TELEMETRY=1
+export HF_HUB_DISABLE_PROGRESS_BARS=1
+export TRANSFORMERS_VERBOSITY="${TRANSFORMERS_VERBOSITY:-warning}"
+echo "wandb_mode: $WANDB_MODE"
+
 bash scripts/full_pipeline.sh
 
 # ---- post ----
