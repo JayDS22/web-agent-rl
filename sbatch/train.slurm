@@ -41,6 +41,15 @@
 set -euo pipefail
 : "${SLURM_JOB_ID:?Slurm compute allocation required (submit via sbatch, not direct exec)}"
 
+# ---- isolate from login-shell modules (CVMFS site-packages shadow venv otherwise) ----
+# Zaratan's `module load python/...` on the login node sets PYTHONPATH to
+# CVMFS site-packages, which sbatch inherits. PYTHONPATH wins over the venv
+# in sys.path order and shadows pinned deps (e.g. typing_extensions<4.6
+# breaks pydantic 2.9). Purge modules and strip PYTHONPATH so the venv is
+# the sole source of truth inside the job.
+module purge 2>/dev/null || true
+unset PYTHONPATH
+
 # ---- env hygiene (matches InfraRL conventions) ----
 export PYTHONDONTWRITEBYTECODE=1
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:?}"
