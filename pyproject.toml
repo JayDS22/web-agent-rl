@@ -5,7 +5,7 @@ description = "GRPO-trained small-model action policy for web navigation. Phase 
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Jay Guwalani", email = "jguwalan@umd.edu" }]
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 
 dependencies = [
     "torch==2.5.*",
