@@ -72,7 +72,12 @@ image = (
 app = modal.App(APP_NAME, image=image)
 
 
-@app.function(timeout=TIMEOUT_SECONDS, cpu=2.0, memory=4096)  # type: ignore[misc]
+@app.function(  # type: ignore[misc]
+    timeout=TIMEOUT_SECONDS,
+    cpu=2.0,
+    memory=4096,
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+)
 def smoke() -> None:
     """Import check + cpu_smoke.py end-to-end. No GPU, no network to HF Hub."""
     import os
@@ -87,7 +92,7 @@ def smoke() -> None:
     sys.path.insert(0, "/workspace")
     os.chdir("/workspace")
 
-    print("=== [1/3] import check ===")
+    print("=== [1/5] import check ===")
     import accelerate  # noqa: F401
     import bs4  # noqa: F401
     import datasets
@@ -118,7 +123,7 @@ def smoke() -> None:
         print(f"  WARN vllm import failed on CPU: {err}")
         print("  (vllm only runs on GPU; Stage 4 will exercise it for real.)")
 
-    print("=== [2/3] repo module imports ===")
+    print("=== [2/5] repo module imports ===")
     from src.data import mind2web  # noqa: F401
     from src.eval import completion_rate  # noqa: F401
     from src.reward import task_reward  # noqa: F401
@@ -126,7 +131,22 @@ def smoke() -> None:
 
     print("  all pipeline modules import clean")
 
-    print("=== [3/3] cpu_smoke.py (tiny-model SFT + GRPO + eval dry-run) ===")
+    print("=== [3/5] HF Hub auth check ===")
+    from huggingface_hub import HfApi
+
+    hf_user = HfApi().whoami()
+    print(f"  authenticated as: {hf_user.get('name', '?')}")
+
+    print("=== [4/5] Mind2Web dataset probe (1 row) ===")
+    # Loads a single train row to verify dataset is accessible, not gated,
+    # and the datasets library + pyarrow round-trip works on Linux x86_64.
+    from datasets import load_dataset
+
+    ds_probe = load_dataset("osunlp/Mind2Web", split="train", streaming=True)
+    row = next(iter(ds_probe))
+    print(f"  Mind2Web train row keys: {sorted(row.keys())[:6]}...")
+
+    print("=== [5/5] cpu_smoke.py (tiny-model SFT + GRPO + eval dry-run) ===")
     result = subprocess.run(
         [sys.executable, "scripts/cpu_smoke.py"],
         cwd="/workspace",
@@ -139,7 +159,8 @@ def smoke() -> None:
         )
 
     print("=== SMOKE PASSED ===")
-    print("Image deps + pipeline API are clean. Safe to run modal_train.py.")
+    print("Image deps + pipeline API + HF auth + dataset access all clean.")
+    print("Safe to run modal_train.py.")
 
 
 @app.local_entrypoint()  # type: ignore[misc]
