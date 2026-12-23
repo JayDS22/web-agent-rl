@@ -200,8 +200,10 @@ def main() -> None:
     parser.add_argument("--train-jsonl", type=Path, default=Path("data/mind2web/train.jsonl"))
     parser.add_argument("--output-dir", type=Path, default=Path("checkpoints/sft"))
     parser.add_argument("--learning-rate", type=float, default=5e-5)
-    parser.add_argument("--batch-size", type=int, default=4)
-    parser.add_argument("--grad-accum", type=int, default=4)
+    # Defaults mirror SFTConfig so CLI and dataclass stay in sync. Kept
+    # overrideable via flags; see SFTConfig for the memory-budget rationale.
+    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--grad-accum", type=int, default=16)
     parser.add_argument("--num-epochs", type=int, default=3)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     args = parser.parse_args()
