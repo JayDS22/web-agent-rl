@@ -126,7 +126,24 @@ bash scripts/full_pipeline.sh
 
 Expected wall-clock: 4-6 hours on H100, 5-7 hours on A100 80 GB (data prep 2 min, SFT 1-2h, GRPO 2-3h, eval 30 min).
 
-**On UMD Zaratan HPC (Slurm):**
+**On cloud GPU via Modal (primary launcher, ~$10-12 one-shot):**
+
+```bash
+pip install modal
+modal token new
+modal secret create huggingface-secret HF_TOKEN=<your-hf-read-token>
+# wandb-secret is optional; pipeline defaults to WANDB_MODE=disabled
+modal run scripts/modal_train.py
+```
+
+A100 40 GB on Modal is ~$1.78/hr; the full pipeline costs ~$10-12 for 5-7 hours and fits inside Modal's $30/month free credit. Checkpoints + HF cache + results persist across runs in a Modal volume so a preempted run can resume. Retrieve artifacts after completion:
+
+```bash
+modal volume get web-agent-rl-artifacts /results ./results
+modal volume get web-agent-rl-artifacts /checkpoints ./checkpoints
+```
+
+**On UMD Zaratan HPC (Slurm, requires PI allocation SU budget):**
 
 One-time setup on the login node from the checkout root:
 
