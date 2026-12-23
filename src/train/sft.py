@@ -39,8 +39,12 @@ class SFTConfig:
     lora_alpha: int = 32
     lora_dropout: float = 0.05
     learning_rate: float = 5e-5
-    batch_size: int = 4
-    grad_accum: int = 4
+    # bs=1 + grad_accum=16 keeps effective batch at 16 while bounding peak
+    # VRAM to model+opt+single-sample logits (<28 GB on 40 GB A100). bs>1
+    # with Qwen2.5-1.5B vocab=151936 and max_seq_len=10240 tips over on a
+    # 40 GB A100 when loss_utils.py promotes logits bf16->fp32 for the loss.
+    batch_size: int = 1
+    grad_accum: int = 16
     num_epochs: int = 3
     max_seq_len: int = 10_240  # HTML_TOKEN_LIMIT + prompt overhead
     save_steps: int = 50
