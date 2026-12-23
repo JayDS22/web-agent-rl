@@ -115,6 +115,8 @@ def gpu_smoke() -> None:
     from src.train.sft import BASE_MODEL, SFTConfig
     from src.train.sft import train as sft_train
 
+    # Match production: bs=1, max_seq_len=10240, so the smoke exercises the
+    # real logits bf16->fp32 cast memory peak that OOMs on 40 GB if bs>1.
     sft_cfg = SFTConfig(
         base_model=BASE_MODEL,
         train_jsonl=fixture,
@@ -122,11 +124,11 @@ def gpu_smoke() -> None:
         lora_rank=16,
         lora_alpha=32,
         learning_rate=5e-5,
-        batch_size=2,
+        batch_size=1,
         grad_accum=1,
         num_epochs=1,
-        max_seq_len=1024,
-        save_steps=5,
+        max_seq_len=10240,
+        save_steps=20,
         seed=42,
     )
     t0 = time.time()
