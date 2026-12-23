@@ -126,6 +126,11 @@ def train(cfg: GRPOConfig) -> None:
     )
     # Start GRPO from the SFT checkpoint so the reference distribution is non-trivial.
     model = PeftModel.from_pretrained(base, str(cfg.sft_checkpoint), is_trainable=True)
+    # Required when TRLGRPOConfig(gradient_checkpointing=True) + LoRA; see
+    # sft.py for the full explanation. Hooks embeddings to set requires_grad
+    # on their output so LoRA adapters receive gradient during grad-ckpt
+    # backward re-runs.
+    model.enable_input_require_grads()
 
     lora = LoraConfig(
         r=cfg.lora_rank,

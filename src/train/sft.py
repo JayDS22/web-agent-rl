@@ -135,6 +135,12 @@ def train(cfg: SFTConfig) -> None:
         task_type="CAUSAL_LM",
     )
     model = get_peft_model(model, lora)
+    # Required when TrainingArguments(gradient_checkpointing=True) + LoRA.
+    # Grad-ckpt re-runs the forward pass during backward to reconstruct the
+    # autograd graph; it needs inputs with requires_grad=True. The frozen
+    # base's embeddings do not have it, so LoRA adapters get no gradient.
+    # This hook sets requires_grad on the embedding output.
+    model.enable_input_require_grads()
     model.print_trainable_parameters()
 
     train_ds = _build_dataset(cfg, tokenizer)
