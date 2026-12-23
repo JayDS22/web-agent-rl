@@ -23,7 +23,10 @@ GRPO_DIR="checkpoints/grpo"
 RESULTS_DIR="results"
 
 # ----- 1. data ------------------------------------------------------------
-if [ ! -f "$DATA_DIR/train.jsonl" ]; then
+# Short-circuit on test_task.jsonl (the last-written file). A partial
+# stage-1 run (train.jsonl materialized but eval not yet carved) will
+# re-enter stage 1 and reuse train.jsonl from disk cheaply.
+if [ ! -f "$DATA_DIR/test_task.jsonl" ]; then
   echo "=== [1/4] downloading and preprocessing Mind2Web ==="
   python -m src.data.mind2web --out-dir "$DATA_DIR"
 else
