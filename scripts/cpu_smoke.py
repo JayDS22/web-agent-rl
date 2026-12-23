@@ -46,6 +46,9 @@ def _reset() -> None:
 def smoke_sft() -> None:
     from src.train.sft import SFTConfig, train
 
+    # batch_size=2 (not 1) so the collator pads across heterogeneous-length
+    # sequences. This is the path that fires in real training; bs=1 skips
+    # padding entirely and masks collator-level bugs.
     cfg = SFTConfig(
         base_model=TINY_MODEL,
         train_jsonl=FIXTURE,
@@ -53,7 +56,7 @@ def smoke_sft() -> None:
         lora_rank=4,
         lora_alpha=8,
         learning_rate=1e-4,
-        batch_size=1,
+        batch_size=2,
         grad_accum=1,
         num_epochs=1,
         max_seq_len=512,

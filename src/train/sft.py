@@ -79,7 +79,11 @@ def _build_dataset(cfg: SFTConfig, tokenizer: Any) -> Any:
         ]
         text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
         ids = tokenizer(text, truncation=True, max_length=cfg.max_seq_len)
-        ids["labels"] = list(ids["input_ids"])
+        # Do NOT set ids["labels"] here. DataCollatorForLanguageModeling(mlm=False)
+        # clones input_ids as labels after padding and masks pad positions to -100.
+        # Pre-populating `labels` sends unpadded list-of-ints through tokenizer.pad()
+        # which does not pad custom keys, breaking on the first multi-example batch
+        # with sequences of different lengths.
         return dict(ids)
 
     ds = Dataset.from_list(examples).map(tokenize, remove_columns=["system", "user", "assistant"])
