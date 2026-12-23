@@ -111,7 +111,7 @@ def smoke() -> None:
         import vllm  # type: ignore[import-not-found]
 
         print(f"  vllm={vllm.__version__}")
-    except Exception as err:  # noqa: BLE001
+    except Exception as err:
         print(f"  WARN vllm import failed on CPU: {err}")
         print("  (vllm only runs on GPU; Stage 4 will exercise it for real.)")
 
