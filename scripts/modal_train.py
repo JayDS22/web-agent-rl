@@ -1,0 +1,138 @@
+"""Modal cloud-GPU wrapper for the Phase 1 training pipeline.
+
+Primary launcher for the Phase 1 run (Zaratan access requires SU spend
+from a PI allocation, which is not available). Runs the hardened
+scripts/full_pipeline.sh on a Modal A100 40 GB (same SKU we verified on
+Zaratan gpu-b9-1).
+
+Prerequisites (one-time, local):
+    pip install modal
+    modal token new
+    modal secret create huggingface-secret HF_TOKEN=<your hf token>
+    # wandb-secret is optional (pipeline defaults to WANDB_MODE=disabled)
+
+Submit:
+    modal run scripts/modal_train.py
+
+Cost estimate: A100 40 GB on Modal is ~$1.78/hr. Phase 1 wall-clock
+is 5-7 hours, so expect ~$10-12 total. Covered twice over by Modal's
+$30/month free credit. Checkpoints + results persist across runs via a
+Modal volume so a preempted run can resume.
+
+Design notes:
+  - Uses a Modal Volume for the HF model cache + checkpoints + data
+    + results. Avoids re-downloading Qwen2.5-1.5B and the Mind2Web
+    dataset on every run.
+  - Image pins match pyproject.toml exactly so the container boots
+    with the same torch/transformers/trl/peft as a Zaratan run.
+  - Delegates all pipeline logic to scripts/full_pipeline.sh (same
+    entry point Zaratan uses). The Modal function is a thin wrapper
+    for compute allocation + volume mounting + env hygiene.
+  - Streams stdout live via the Modal web UI; download final artifacts
+    with `modal volume get web-agent-rl-artifacts /results ./results`.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import modal
+
+APP_NAME = "web-agent-rl"
+# A100 40 GB matches the config validated on Zaratan gpu-a100. Modal also
+# supports "A100-80GB" and "H100" but those cost 2-3x more and give no
+# measurable benefit for Qwen2.5-1.5B + LoRA SFT + GRPO at num_generations=4.
+GPU_TYPE = "A100"
+TIMEOUT_SECONDS = 8 * 60 * 60  # 8h cap; pipeline finishes in 5-7h
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("git", "build-essential")
+    .pip_install(
+        "torch==2.5.*",
+        "transformers==4.46.*",
+        "trl==0.14.*",
+        "peft==0.13.*",
+        "datasets==3.0.*",
+        "accelerate==1.0.*",
+        "vllm==0.6.*",
+        "wandb==0.18.*",
+        "pydantic==2.9.*",
+        "openai==1.52.*",
+        "huggingface-hub==0.26.*",
+        "tiktoken==0.8.*",
+        "beautifulsoup4==4.12.*",
+        "lxml==5.3.*",
+    )
+    .add_local_dir(
+        str(REPO_ROOT), remote_path="/workspace", ignore=[".venv*", "__pycache__", "*.pyc", ".git"]
+    )
+)
+
+artifacts_volume = modal.Volume.from_name("web-agent-rl-artifacts", create_if_missing=True)
+hf_cache_volume = modal.Volume.from_name("web-agent-rl-hf-cache", create_if_missing=True)
+
+app = modal.App(APP_NAME, image=image)
+
+
+@app.function(  # type: ignore[misc]
+    gpu=GPU_TYPE,
+    timeout=TIMEOUT_SECONDS,
+    volumes={
+        "/root/.cache/huggingface": hf_cache_volume,
+        "/workspace/checkpoints": artifacts_volume,
+        "/workspace/data": artifacts_volume,
+        "/workspace/results": artifacts_volume,
+    },
+    secrets=[
+        modal.Secret.from_name("huggingface-secret", create_if_missing=True),
+        modal.Secret.from_name("wandb-secret", create_if_missing=True),
+    ],
+)
+def train_pipeline() -> None:
+    """Run the full SFT -> GRPO -> eval pipeline on a single A100 40 GB."""
+    import subprocess
+
+    # Env hygiene matches the Zaratan slurm script so both launchers
+    # produce identical pipeline behavior.
+    os.environ["WANDB_PROJECT"] = "web-agent-rl"
+    os.environ.setdefault("WANDB_MODE", "disabled")
+    os.environ["TOKENIZERS_PARALLELISM"] = "false"
+    os.environ["HF_HOME"] = "/root/.cache/huggingface"
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+    os.environ["TRANSFORMERS_VERBOSITY"] = os.environ.get("TRANSFORMERS_VERBOSITY", "warning")
+    # PYTHONPATH so `python -m src.train.sft` resolves without pip install -e.
+    os.environ["PYTHONPATH"] = "/workspace"
+
+    # Verify GPU is actually visible before kicking off a 5h job.
+    subprocess.run(["nvidia-smi"], check=True, cwd="/workspace")
+    subprocess.run(
+        [
+            "python",
+            "-c",
+            "import torch; print('cuda:', torch.cuda.is_available(), "
+            "'name:', torch.cuda.get_device_name(0), "
+            "'vram_gb:', round(torch.cuda.get_device_properties(0).total_memory/1e9, 1))",
+        ],
+        check=True,
+        cwd="/workspace",
+    )
+
+    # Run the same pipeline Zaratan uses. The volume mounts above mean
+    # HF cache + checkpoints + results persist across invocations.
+    subprocess.run(["bash", "scripts/full_pipeline.sh"], check=True, cwd="/workspace")
+
+
+@app.local_entrypoint()
+def main() -> None:
+    """Fire the training job from your laptop. Blocks until Modal reports done."""
+    print(f"[modal] launching {APP_NAME} on {GPU_TYPE}, timeout {TIMEOUT_SECONDS // 3600}h")
+    print(f"[modal] monitor at https://modal.com/apps/{APP_NAME}")
+    train_pipeline.remote()
+    print("[modal] done. Retrieve artifacts with:")
+    print("  modal volume get web-agent-rl-artifacts /results ./results")
+    print("  modal volume get web-agent-rl-artifacts /checkpoints ./checkpoints")
