@@ -66,6 +66,11 @@ image = (
         "tiktoken==0.8.*",
         "beautifulsoup4==4.12.*",
         "lxml==5.3.*",
+        # vllm 0.6 pins numpy<2.0; pyarrow>=18 requires numpy>=2.0. Pin
+        # pyarrow to the last 1.x-numpy-compatible line to let datasets 3.0
+        # import cleanly. Fixed in vllm 0.7+ but that's a larger rev bump.
+        "pyarrow<18",
+        "numpy<2",
     )
     .add_local_dir(
         str(REPO_ROOT),
