@@ -29,7 +29,7 @@ Design notes:
     entry point Zaratan uses). The Modal function is a thin wrapper
     for compute allocation + volume mounting + env hygiene.
   - Streams stdout live via the Modal web UI; download final artifacts
-    with `modal volume get web-agent-rl-artifacts /results ./results`.
+    with `modal volume get web-agent-rl-results / ./results`.
 """
 
 from __future__ import annotations
@@ -72,7 +72,12 @@ image = (
     )
 )
 
-artifacts_volume = modal.Volume.from_name("web-agent-rl-artifacts", create_if_missing=True)
+# Three separate volumes because Modal rejects the same Volume mounted at
+# multiple paths on one function. Splitting is also cleaner for `modal volume
+# get`: pull checkpoints, results, or data independently.
+data_volume = modal.Volume.from_name("web-agent-rl-data", create_if_missing=True)
+checkpoints_volume = modal.Volume.from_name("web-agent-rl-checkpoints", create_if_missing=True)
+results_volume = modal.Volume.from_name("web-agent-rl-results", create_if_missing=True)
 hf_cache_volume = modal.Volume.from_name("web-agent-rl-hf-cache", create_if_missing=True)
 
 app = modal.App(APP_NAME, image=image)
@@ -83,9 +88,9 @@ app = modal.App(APP_NAME, image=image)
     timeout=TIMEOUT_SECONDS,
     volumes={
         "/root/.cache/huggingface": hf_cache_volume,
-        "/workspace/checkpoints": artifacts_volume,
-        "/workspace/data": artifacts_volume,
-        "/workspace/results": artifacts_volume,
+        "/workspace/data": data_volume,
+        "/workspace/checkpoints": checkpoints_volume,
+        "/workspace/results": results_volume,
     },
     secrets=[
         modal.Secret.from_name("huggingface-secret"),
@@ -133,5 +138,5 @@ def main() -> None:
     print(f"[modal] monitor at https://modal.com/apps/{APP_NAME}")
     train_pipeline.remote()
     print("[modal] done. Retrieve artifacts with:")
-    print("  modal volume get web-agent-rl-artifacts /results ./results")
-    print("  modal volume get web-agent-rl-artifacts /checkpoints ./checkpoints")
+    print("  modal volume get web-agent-rl-results / ./results")
+    print("  modal volume get web-agent-rl-checkpoints / ./checkpoints")

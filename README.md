@@ -139,8 +139,8 @@ modal run scripts/modal_train.py
 A100 40 GB on Modal is ~$1.78/hr; the full pipeline costs ~$10-12 for 5-7 hours and fits inside Modal's $30/month free credit. Checkpoints + HF cache + results persist across runs in a Modal volume so a preempted run can resume. Retrieve artifacts after completion:
 
 ```bash
-modal volume get web-agent-rl-artifacts /results ./results
-modal volume get web-agent-rl-artifacts /checkpoints ./checkpoints
+modal volume get web-agent-rl-results / ./results
+modal volume get web-agent-rl-checkpoints / ./checkpoints
 ```
 
 **On UMD Zaratan HPC (Slurm, requires PI allocation SU budget):**
