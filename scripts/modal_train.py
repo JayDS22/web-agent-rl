@@ -88,8 +88,7 @@ app = modal.App(APP_NAME, image=image)
         "/workspace/results": artifacts_volume,
     },
     secrets=[
-        modal.Secret.from_name("huggingface-secret", create_if_missing=True),
-        modal.Secret.from_name("wandb-secret", create_if_missing=True),
+        modal.Secret.from_name("huggingface-secret"),
     ],
 )
 def train_pipeline() -> None:
