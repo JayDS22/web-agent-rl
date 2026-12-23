@@ -68,7 +68,20 @@ image = (
         "lxml==5.3.*",
     )
     .add_local_dir(
-        str(REPO_ROOT), remote_path="/workspace", ignore=[".venv*", "__pycache__", "*.pyc", ".git"]
+        str(REPO_ROOT),
+        remote_path="/workspace",
+        # Exclude dirs that get mounted as Modal volumes (Modal refuses to
+        # mount over non-empty paths; the repo ships .gitkeep placeholders).
+        # Also skip local-only state and heavy caches.
+        ignore=[
+            ".venv*",
+            "__pycache__",
+            "*.pyc",
+            ".git",
+            "data",
+            "checkpoints",
+            "results",
+        ],
     )
 )
 
