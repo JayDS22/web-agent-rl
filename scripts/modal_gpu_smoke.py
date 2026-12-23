@@ -228,9 +228,7 @@ def gpu_smoke() -> None:
                 if vllm_proc.stdout
                 else ""
             )
-            raise SystemExit(
-                f"vLLM exited early (code {vllm_proc.returncode}):\n{out[-3000:]}"
-            )
+            raise SystemExit(f"vLLM exited early (code {vllm_proc.returncode}):\n{out[-3000:]}")
         probe = subprocess.run(
             ["curl", "-fsS", "http://localhost:8000/v1/models"],
             capture_output=True,
@@ -247,11 +245,7 @@ def gpu_smoke() -> None:
             vllm_proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             vllm_proc.kill()
-        out = (
-            vllm_proc.stdout.read().decode("utf-8", errors="replace")
-            if vllm_proc.stdout
-            else ""
-        )
+        out = vllm_proc.stdout.read().decode("utf-8", errors="replace") if vllm_proc.stdout else ""
         raise SystemExit(f"vLLM did not respond within 300s. Last output:\n{out[-3000:]}")
 
     # ---- [4/6] Eval client round-trip (real completion) ------------------
