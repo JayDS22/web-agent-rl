@@ -81,7 +81,10 @@ def smoke() -> None:
 
     os.environ["WANDB_MODE"] = "disabled"
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
+    # os.environ["PYTHONPATH"] only propagates to subprocesses; for the
+    # imports below to resolve in THIS interpreter, inject into sys.path.
     os.environ["PYTHONPATH"] = "/workspace"
+    sys.path.insert(0, "/workspace")
     os.chdir("/workspace")
 
     print("=== [1/3] import check ===")
