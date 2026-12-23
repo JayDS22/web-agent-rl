@@ -198,20 +198,43 @@ def main() -> None:
         help="output directory for JSONL files",
     )
     parser.add_argument(
-        "--splits",
-        nargs="+",
-        default=["train", "test_task", "test_website", "test_domain"],
-        help="HF splits to download",
+        "--eval-size",
+        type=int,
+        default=500,
+        help="rows to carve from the tail of train into test_task.jsonl (paper's "
+        "test_task/_website/_domain splits are not on the HF Hub, so we hold out "
+        "a deterministic tail slice from the single available split)",
     )
     args = parser.parse_args()
 
-    for split in args.splits:
-        print(f"[mind2web] loading split: {split}")
-        trajectories = load_split(split)
-        out_name = "train.jsonl" if split == "train" else f"{split}.jsonl"
-        out_path = args.out_dir / out_name
-        write_jsonl(trajectories, out_path)
-        print(f"[mind2web] wrote {len(trajectories)} rows -> {out_path}")
+    train_path = args.out_dir / "train.jsonl"
+    test_path = args.out_dir / "test_task.jsonl"
+
+    # Reuse the existing materialized JSONL if present. First-run downloads
+    # from HF Hub; reruns (including resumes after a failed stage) reload
+    # cheap from disk.
+    if train_path.exists():
+        print(f"[mind2web] reusing existing {train_path}")
+        all_trajectories = load_from_jsonl(train_path)
+    else:
+        print("[mind2web] loading split: train from HF Hub")
+        all_trajectories = load_split("train")
+
+    if len(all_trajectories) <= args.eval_size:
+        raise ValueError(
+            f"train has only {len(all_trajectories)} rows; need > {args.eval_size} "
+            f"to carve an eval set. Lower --eval-size."
+        )
+
+    # Deterministic tail slice. HF load_dataset returns stable order given
+    # the same dataset revision, so train[:-N] / train[-N:] is reproducible.
+    eval_rows = all_trajectories[-args.eval_size :]
+    train_rows = all_trajectories[: -args.eval_size]
+
+    write_jsonl(train_rows, train_path)
+    print(f"[mind2web] wrote {len(train_rows)} rows -> {train_path}")
+    write_jsonl(eval_rows, test_path)
+    print(f"[mind2web] wrote {len(eval_rows)} rows -> {test_path}")
 
 
 if __name__ == "__main__":
