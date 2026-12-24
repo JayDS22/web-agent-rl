@@ -151,10 +151,18 @@ def train_pipeline() -> None:
 
 @app.local_entrypoint()
 def main() -> None:
-    """Fire the training job from your laptop. Blocks until Modal reports done."""
-    print(f"[modal] launching {APP_NAME} on {GPU_TYPE}, timeout {TIMEOUT_SECONDS // 3600}h")
+    """Spawn the training job asynchronously. Returns immediately; survives
+    client disconnect and JWT expiration. `--detach` on `modal run` is not
+    enough: with `.remote()`, Modal still ties input lifecycle to the caller's
+    auth session, so a token expiry mid-training cancels the input even in
+    detached mode. `.spawn()` detaches completely and returns a FunctionCall
+    handle; check status via the dashboard or `modal app list`.
+    """
+    print(f"[modal] spawning {APP_NAME} on {GPU_TYPE}, timeout {TIMEOUT_SECONDS // 3600}h")
+    call = train_pipeline.spawn()
+    print(f"[modal] function call id: {call.object_id}")
     print(f"[modal] monitor at https://modal.com/apps/{APP_NAME}")
-    train_pipeline.remote()
-    print("[modal] done. Retrieve artifacts with:")
+    print("[modal] this terminal can now be closed; job continues on Modal.")
+    print("[modal] after completion, retrieve artifacts with:")
     print("  modal volume get web-agent-rl-results / ./results")
     print("  modal volume get web-agent-rl-checkpoints / ./checkpoints")
