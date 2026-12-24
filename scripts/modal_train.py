@@ -154,18 +154,28 @@ def train_pipeline() -> None:
 
 @app.local_entrypoint()
 def main() -> None:
-    """Spawn the training job asynchronously. Returns immediately; survives
-    client disconnect and JWT expiration. `--detach` on `modal run` is not
-    enough: with `.remote()`, Modal still ties input lifecycle to the caller's
-    auth session, so a token expiry mid-training cancels the input even in
-    detached mode. `.spawn()` detaches completely and returns a FunctionCall
-    handle; check status via the dashboard or `modal app list`.
+    """Spawn the training job asynchronously. REQUIRES `--detach` on the CLI.
+
+        modal run --detach scripts/modal_train.py
+
+    Why both `.spawn()` AND `--detach`:
+      - `.spawn()` decouples the input from the caller's auth session, so a
+        JWT expiry mid-training does not cancel the input.
+      - `--detach` keeps the App alive after the local entrypoint exits;
+        without it, Modal stops the App on local exit and cancels any
+        spawned-but-not-yet-complete functions.
+
+    Running without `--detach` will submit the function then immediately
+    stop the App (local entrypoint exits in ~5s). Running `.remote()` with
+    `--detach` kept the App alive but tied input lifecycle to caller auth.
+    Only `.spawn()` + `--detach` gives true fire-and-forget.
     """
     print(f"[modal] spawning {APP_NAME} on {GPU_TYPE}, timeout {TIMEOUT_SECONDS // 3600}h")
     call = train_pipeline.spawn()
     print(f"[modal] function call id: {call.object_id}")
     print(f"[modal] monitor at https://modal.com/apps/{APP_NAME}")
-    print("[modal] this terminal can now be closed; job continues on Modal.")
-    print("[modal] after completion, retrieve artifacts with:")
+    print("[modal] IMPORTANT: this only runs long-term if you launched with --detach.")
+    print("[modal] If you did, close terminal now; job continues on Modal.")
+    print("[modal] After completion, retrieve artifacts with:")
     print("  modal volume get web-agent-rl-results / ./results")
     print("  modal volume get web-agent-rl-checkpoints / ./checkpoints")
