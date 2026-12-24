@@ -44,7 +44,10 @@ APP_NAME = "web-agent-rl"
 # supports "A100-80GB" and "H100" but those cost 2-3x more and give no
 # measurable benefit for Qwen2.5-1.5B + LoRA SFT + GRPO at num_generations=4.
 GPU_TYPE = "A100"
-TIMEOUT_SECONDS = 8 * 60 * 60  # 8h cap; pipeline finishes in 5-7h
+TIMEOUT_SECONDS = 14 * 60 * 60  # 14h cap. Observed ~22s/step on A100-40GB
+# => SFT ~7.5h (1224 steps), GRPO ~2-3h (500 steps), eval ~30 min. Total
+# projection ~10-11h with buffer. Previous 8h was too tight, confirmed by
+# overnight run cancel at step 161/1224 after 1h (JWT-expiry side issue).
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
