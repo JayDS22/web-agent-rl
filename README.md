@@ -201,13 +201,56 @@ The model card discloses methodology, dataset, hyperparameters, the reward funct
 
 ---
 
-## Phase 2 roadmap
+## Phase 2 roadmap: live-browser demo + mini online RL
 
-- Scale to Qwen2.5-7B (same methodology, larger base)
-- WebArena live-browser training (replace static trajectories with real rollouts)
-- Human-preference reward head (cold-start from this model)
-- Hosted demo integration with the [`claude-tool-use-eval`](https://github.com/JayDS22) harness
-- Multi-step chain-of-thought training (advantage estimation across action sequences)
+Phase 1 trained a decision model on static trajectories. Phase 2 answers "can it actually operate a browser?" in two parts, bounded to a small budget (~$15, 3-4 days).
+
+**Part A: live-browser inference demo.** Runs the Phase 1 model against three free public demo sites (`the-internet.herokuapp.com/login`, `the-internet.herokuapp.com/add_remove_elements/`, `saucedemo.com`) via a Playwright wrapper that injects stable `data-wa-id` attributes so the model's `click(id)` matches real DOM nodes. Produces `results/phase2a_scorecard.md` + a screencap video of 10 episode runs.
+
+- Code: `src/env/{browser,tasks,action_parser}.py`, `scripts/phase2a_demo.py`
+- Cost: ~$0-2 (inference only, no training)
+- Honest limit: this proves the model can be operationalized, not that it can be improved by online RL.
+
+**Part B: mini online RL.** Takes the Phase 1 GRPO checkpoint and continues training it against *live* `the-internet.herokuapp.com` via a 100-episode TRL online loop. Episode reward = task success (binary) + dense per-step shaping from the Phase 1 reward function. One site, three task templates, hard 100-episode cap. Publishes `JayDS22/qwen2.5-1.5b-herokuapp-online-ppo` with a scorecard showing delta vs the Phase 1 GRPO checkpoint.
+
+- Hard budget ceiling: $15, 2h Modal function timeout, 100 episodes max.
+- Reward design: binary task success + dense per-step shaping prevents sparse-reward collapse.
+- KL anchor: policy stays within ~0.1 KL of the Phase 1 GRPO checkpoint to prevent online distribution shift tanking stability.
+
+---
+
+## Phase 3 roadmap: scaled online RL (budget-permitting)
+
+Phase 2 above demonstrates the loop at one site, 100 episodes, ~$15. Phase 3 is the production version that only makes sense if Phase 2 shows the online loop learns something measurable above the Phase 1 checkpoint.
+
+**Scope:**
+- **3 self-hosted sites via Docker Compose**: WooCommerce (e-commerce), Lemmy (forum, Reddit-shaped), Gitea (dev tool). Self-hosted so success predicates can read the backing DB directly, not just the DOM, which eliminates a class of flaky evals.
+- **15-20 task templates across the three sites**, split into train (12) and held-out eval (8). Eval templates test generalization to tasks never seen in training.
+- **5,000 online episodes** (vs 100 in Phase 2), batched across 4 parallel browser containers.
+- **TRL online PPO or GRPO** (chosen after Phase 2 tells us which signal is stronger).
+- **Model scale decision deferred to Phase 2 results.** If Phase 2 shows the 1.5B base is action-space-limited, scale to Qwen2.5-7B; if it's reward-signal-limited, stay at 1.5B and invest in reward shaping.
+
+**Pre-registered design decisions (locked before training, to make Phase 3 a real experiment rather than retroactive justification):**
+
+- **Reward composition**: episode-level binary task success (weight 1.0) + per-step dense shaping from Phase 1's deterministic element-match reward (weight 0.3). The dense component prevents sparse-reward collapse; the episode term keeps the agent optimizing for actual task completion rather than action-matching.
+- **KL anchor**: online policy constrained to KL ≤ 0.1 from the Phase 2 online checkpoint. Prevents distributional shift from tanking stability over long runs.
+- **Rollout batching**: 4 parallel browser containers, batch-of-16 trajectories per optimizer step, GAE λ=0.95.
+- **Reward hacking guard**: episode terminates if the agent repeats the same action 3+ times (common failure mode when the policy finds a locally-high-reward loop).
+- **Eval protocol**: fixed held-out task templates scored every 500 episodes. Report mean + std over 3 seeds. Primary metric = held-out task success rate. Secondary = action-level exact match (for continuity with Phase 1).
+- **Null-result commitment**: if Phase 3 does not measurably beat the Phase 2 online checkpoint on held-out task success, ship the null result as the Phase 3 scorecard. Do not tune hyperparameters post-hoc to produce a positive number.
+
+**Expected resource envelope:**
+- Compute: ~$150-200 Modal credit (A100 40 GB × ~40h online rollouts + updates)
+- Infra: self-hosted Docker Compose stack, ~4 GB local disk
+- Time: 2-3 weeks part-time engineering (1 week infra + task curation, 1 week online RL loop, 1 week training + eval + writeup)
+
+**What Phase 3 would prove over Phase 2:**
+- Multi-site generalization story (not just one demo site)
+- Online RL stability at scale (1000s of episodes, not 100)
+- Distribution shift handling across site styles (e-commerce vs forum vs dev tool)
+- Reward hacking case study (which failure modes emerge, how shaping was tuned)
+
+**Publishable artifact:** `JayDS22/qwen2.5-Nb-webarena-online-ppo` + HF model card with the full Phase 1 → 2 → 3 scorecard progression and training curves.
 
 ---
 
