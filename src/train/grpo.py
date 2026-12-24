@@ -38,8 +38,13 @@ class GRPOConfig:
     lora_rank: int = 16
     lora_alpha: int = 32
     learning_rate: float = 1e-6
-    batch_size: int = 2
-    grad_accum: int = 8
+    # bs=1 + grad_accum=16 keeps effective batch at 16 prompts per optimizer
+    # step while halving per-microbatch memory. GRPO materializes fp32
+    # log-softmax over Qwen's 151936 vocab three times per step (policy,
+    # ref, KL) which dominates memory; at bs=2 × num_gens=2 = 4 sequences
+    # this OOMs on 40 GB. bs=1 => 2 sequences per microbatch, fits.
+    batch_size: int = 1
+    grad_accum: int = 16
     max_steps: int = 500
     # k=2 in group-relative advantage. k=4 doubles generation cost + KV-cache
     # memory for no measurable reward improvement at 1.5B scale on Mind2Web
