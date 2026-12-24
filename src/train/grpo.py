@@ -100,7 +100,7 @@ def _build_prompt_dataset(cfg: GRPOConfig, tokenizer: Any) -> tuple[Any, dict[st
 def train(cfg: GRPOConfig) -> None:
     """Run GRPO. Side-effect-heavy; imports are lazy so the module itself is CI-safe."""
     import torch
-    from peft import LoraConfig, PeftModel
+    from peft import PeftModel
     from transformers import (
         AutoModelForCausalLM,
         AutoTokenizer,
@@ -132,21 +132,6 @@ def train(cfg: GRPOConfig) -> None:
     # backward re-runs.
     model.enable_input_require_grads()
 
-    lora = LoraConfig(
-        r=cfg.lora_rank,
-        lora_alpha=cfg.lora_alpha,
-        target_modules=[
-            "q_proj",
-            "k_proj",
-            "v_proj",
-            "o_proj",
-            "gate_proj",
-            "up_proj",
-            "down_proj",
-        ],
-        task_type="CAUSAL_LM",
-    )
-
     train_ds, gt_lookup = _build_prompt_dataset(cfg, tokenizer)
     reward_func = _reward_fn_factory(gt_lookup)
 
@@ -170,15 +155,27 @@ def train(cfg: GRPOConfig) -> None:
         report_to=["wandb"] if os.environ.get("WANDB_MODE") != "disabled" else [],
         run_name=cfg.wandb_run_name,
         seed=cfg.seed,
-        gradient_checkpointing=True,
+        # IMPORTANT: gradient_checkpointing=False. With it True, HF Trainer
+        # sets model.config.use_cache=False globally, which makes generation
+        # O(prompt_length^2) per token. For Mind2Web's 8K-10K prompts, each
+        # GRPO step takes ~40 min (quadratic re-encoding per generated token
+        # across 4 generations and 2 batch samples). With cache on, each step
+        # drops to ~1-2 min. Memory profile without grad-ckpt at this scale:
+        # ~24 GB peak (base + ref model + optimizer-state-for-LoRA-only +
+        # grads + full activations + KV cache for 4 generations), fits on
+        # 40 GB A100 with headroom.
+        gradient_checkpointing=False,
     )
 
+    # Do NOT pass peft_config here. The model is already a PeftModel
+    # (SFT adapter loaded via PeftModel.from_pretrained above with
+    # is_trainable=True). TRL 0.14 GRPOTrainer with both model=PeftModel AND
+    # peft_config double-wraps and breaks grad flow through the LoRA adapters.
     trainer = GRPOTrainer(
         model=model,
         args=trl_cfg,
         train_dataset=train_ds,
         reward_funcs=[reward_func],
-        peft_config=lora,
         processing_class=tokenizer,
     )
     trainer.train(resume_from_checkpoint=_find_resume_checkpoint(cfg.output_dir))
