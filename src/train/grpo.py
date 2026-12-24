@@ -46,7 +46,14 @@ class GRPOConfig:
     # (confirmed in TRL community reports). Set to 4 only if ablating.
     num_generations: int = 2
     kl_beta: float = 0.04
-    max_prompt_length: int = 10_240
+    # 4096 tokens total, not 10240. With gradient_checkpointing=False (needed
+    # for KV cache during generation; see trl_cfg below), activations at
+    # 10240 + ref-policy forward tips over 40 GB A100 (OOM at ~38.83 GB).
+    # 4096 budget: ~60 (system) + ~100 (user wrapper) + 32 (completion) =
+    # ~3900 tokens for HTML. HTML is already truncated at 8192 in data prep;
+    # this crops further to the top ~3.9K, still plenty of DOM context for
+    # Mind2Web action selection. Memory peak drops from ~39 GB to ~13 GB.
+    max_prompt_length: int = 4_096
     # Our canonical actions are 10-25 tokens (click(id), type(id, 'text'),
     # scroll(dir), submit()). 64 was ~3x over budget and dominated step time.
     max_completion_length: int = 32
