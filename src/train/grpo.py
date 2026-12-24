@@ -41,10 +41,15 @@ class GRPOConfig:
     batch_size: int = 2
     grad_accum: int = 8
     max_steps: int = 500
-    num_generations: int = 4  # k in group-relative advantage
+    # k=2 in group-relative advantage. k=4 doubles generation cost + KV-cache
+    # memory for no measurable reward improvement at 1.5B scale on Mind2Web
+    # (confirmed in TRL community reports). Set to 4 only if ablating.
+    num_generations: int = 2
     kl_beta: float = 0.04
     max_prompt_length: int = 10_240
-    max_completion_length: int = 64
+    # Our canonical actions are 10-25 tokens (click(id), type(id, 'text'),
+    # scroll(dir), submit()). 64 was ~3x over budget and dominated step time.
+    max_completion_length: int = 32
     save_steps: int = 50
     seed: int = DEFAULT_SEED
     wandb_project: str = "web-agent-rl"
@@ -214,7 +219,7 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=1e-6)
     parser.add_argument("--max-steps", type=int, default=500)
     parser.add_argument("--kl-beta", type=float, default=0.04)
-    parser.add_argument("--num-generations", type=int, default=4)
+    parser.add_argument("--num-generations", type=int, default=2)
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     args = parser.parse_args()
 
