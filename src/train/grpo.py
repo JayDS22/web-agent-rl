@@ -41,7 +41,7 @@ class GRPOConfig:
     # bs=1 + grad_accum=16 keeps effective batch at 16 prompts per optimizer
     # step while halving per-microbatch memory. GRPO materializes fp32
     # log-softmax over Qwen's 151936 vocab three times per step (policy,
-    # ref, KL) which dominates memory; at bs=2 × num_gens=2 = 4 sequences
+    # ref, KL) which dominates memory; at bs=2 * num_gens=2 = 4 sequences
     # this OOMs on 40 GB. bs=1 => 2 sequences per microbatch, fits.
     batch_size: int = 1
     grad_accum: int = 16
