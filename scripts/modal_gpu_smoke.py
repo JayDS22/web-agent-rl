@@ -177,6 +177,48 @@ def gpu_smoke() -> None:
         sft_dir.glob("final/adapter_model.bin")
     ), "SFT final did not write adapter weights"
 
+    # ---- [1b/6] Resume-from-checkpoint smoke -----------------------------
+    # This is the code path the overnight run depends on. If
+    # trainer_state.json / optimizer.pt / scheduler.pt in a mid-training
+    # checkpoint are incomplete or incompatible, Trainer.resume() fails
+    # and the whole run has to restart from scratch. Verify it works
+    # against the checkpoint we just produced.
+    print("=== [1b/6] Trainer resume from latest checkpoint ===")
+    inter_ckpts = sorted(sft_dir.glob("checkpoint-*"))
+    if inter_ckpts:
+        resume_dir = smoke_root / "sft-resume"
+        # Copy intermediate checkpoint into a new output_dir so Trainer's
+        # _find_resume_checkpoint picks it up but doesn't overwrite the
+        # original. Mirrors how the real run resumes from the volume.
+        subprocess.run(["cp", "-r", str(sft_dir), str(resume_dir)], check=True)
+        # Remove the "final" marker so Trainer resumes mid-training,
+        # not short-circuits.
+        subprocess.run(["rm", "-rf", str(resume_dir / "final")], check=True)
+        t0 = time.time()
+        _run(
+            [
+                sys.executable,
+                "-m",
+                "src.train.sft",
+                "--train-jsonl",
+                str(fixture),
+                "--output-dir",
+                str(resume_dir),
+                "--num-epochs",
+                "4",
+                "--batch-size",
+                "1",
+                "--grad-accum",
+                "16",
+                "--seed",
+                "42",
+            ],
+        )
+        print(f"[gpu-smoke] resume OK in {time.time() - t0:.1f}s")
+        assert (resume_dir / "final").is_dir(), "resumed SFT did not finish"
+    else:
+        print("[gpu-smoke] no intermediate checkpoint produced; resume path not exercised")
+
     # Free GPU memory between stages (SFT model released).
     torch.cuda.empty_cache()
 
