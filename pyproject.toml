@@ -32,6 +32,11 @@ dev = [
     "mypy==1.13.*",
     "types-beautifulsoup4",
 ]
+# Phase 2 live-browser demo. Not installed in CI; keeps the dev image slim.
+# One-time local: pip install -e ".[demo]" && playwright install chromium
+demo = [
+    "playwright>=1.49",
+]
 
 [project.urls]
 Homepage = "https://github.com/JayDS22/web-agent-rl"
