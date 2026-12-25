@@ -57,6 +57,8 @@ image = (
         "wandb==0.18.*",
         "pydantic==2.9.*",
         "openai==1.52.*",
+        # Mirror modal_train.py: httpx 0.28 broke openai 1.52's Client init.
+        "httpx<0.28",
         "huggingface-hub==0.26.*",
         "tiktoken==0.8.*",
         "beautifulsoup4==4.12.*",

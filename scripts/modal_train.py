@@ -65,6 +65,10 @@ image = (
         "wandb==0.18.*",
         "pydantic==2.9.*",
         "openai==1.52.*",
+        # httpx 0.28 removed the `proxies` kwarg; openai 1.52 still passes it.
+        # Pin <0.28 to prevent `Client.__init__() got an unexpected keyword
+        # argument 'proxies'` at VLLMClient init time in Stage 4 eval.
+        "httpx<0.28",
         "huggingface-hub==0.26.*",
         "tiktoken==0.8.*",
         "beautifulsoup4==4.12.*",
