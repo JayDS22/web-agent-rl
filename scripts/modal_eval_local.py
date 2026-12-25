@@ -87,6 +87,9 @@ def eval_local() -> None:
 
     os.environ["WANDB_MODE"] = "disabled"
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
+    # Modal's log capture block-buffers stdout; without this, print()
+    # output does not appear until the buffer fills or the script exits.
+    os.environ["PYTHONUNBUFFERED"] = "1"
     os.environ["HF_HOME"] = "/root/.cache/huggingface"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"

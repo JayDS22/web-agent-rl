@@ -130,6 +130,8 @@ def train_pipeline() -> None:
     os.environ["WANDB_PROJECT"] = "web-agent-rl"
     os.environ.setdefault("WANDB_MODE", "disabled")
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
+    # Modal log capture block-buffers stdout; this forces print() to flush.
+    os.environ["PYTHONUNBUFFERED"] = "1"
     os.environ["HF_HOME"] = "/root/.cache/huggingface"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
