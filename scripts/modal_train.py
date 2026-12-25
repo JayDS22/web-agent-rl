@@ -53,7 +53,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .apt_install("git", "build-essential")
+    .apt_install("git", "build-essential", "curl")
     .pip_install(
         "torch==2.5.*",
         "transformers==4.46.*",
