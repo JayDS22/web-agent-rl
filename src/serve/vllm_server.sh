@@ -17,9 +17,19 @@ BASE_MODEL="${BASE_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}"
 PORT="${PORT:-8000}"
 HOST="${HOST:-0.0.0.0}"
 
+#
+# Naming convention (fixed after Phase 1 run returned identical base/sft/grpo
+# scores; vllm was resolving web-agent-rl/sft to the base served-model-name,
+# never hitting the registered LoRA):
+#   --served-model-name is ALWAYS web-agent-rl/base.
+#   --lora-modules registers the LoRA under web-agent-rl/<tag> for sft/grpo.
+# The eval client's --model-id web-agent-rl/<tag> then routes correctly:
+#   base -> base model under served-model-name
+#   sft  -> SFT LoRA on top of base
+#   grpo -> GRPO LoRA on top of base
+SERVED_ID="web-agent-rl/base"
 case "$MODEL_TAG" in
   base)
-    SERVED_ID="web-agent-rl/base"
     EXTRA_ARGS=()
     ;;
   sft|grpo)
@@ -27,8 +37,7 @@ case "$MODEL_TAG" in
       echo "ERROR: $MODEL_TAG requires a LoRA checkpoint path as the second argument." >&2
       exit 2
     fi
-    SERVED_ID="web-agent-rl/$MODEL_TAG"
-    EXTRA_ARGS=(--enable-lora --lora-modules "$MODEL_TAG=$LORA_PATH")
+    EXTRA_ARGS=(--enable-lora --lora-modules "web-agent-rl/$MODEL_TAG=$LORA_PATH")
     ;;
   *)
     echo "ERROR: unknown MODEL_TAG '$MODEL_TAG' (expected base|sft|grpo)" >&2
