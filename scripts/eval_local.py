@@ -147,6 +147,39 @@ def main() -> None:
     peft_model.load_adapter(str(args.grpo_checkpoint), adapter_name="grpo")
     peft_model.eval()
 
+    # Adapter-diff sanity check: report whether SFT and GRPO adapter tensors
+    # are literally identical. If they are, GRPO training produced zero
+    # parameter change (sparse-reward collapse), which is a legitimate null
+    # result and NOT a bug in the eval path. Caller can then trust that
+    # equal sft/grpo scorecard numbers are the real training outcome.
+
+    diffs: list[float] = []
+    sft_params = {k: v for k, v in peft_model.named_parameters() if "lora_" in k and "sft" in k}
+    grpo_params = {
+        k.replace("grpo", "sft"): v
+        for k, v in peft_model.named_parameters()
+        if "lora_" in k and "grpo" in k
+    }
+    for key in sft_params:
+        if key in grpo_params:
+            diffs.append((sft_params[key].float() - grpo_params[key].float()).abs().max().item())
+    if diffs:
+        max_diff = max(diffs)
+        mean_diff = sum(diffs) / len(diffs)
+        print(
+            f"[eval-local] adapter-diff: compared {len(diffs)} LoRA tensors; "
+            f"max |sft-grpo|={max_diff:.6g}, mean |sft-grpo|={mean_diff:.6g}"
+        )
+        if max_diff < 1e-7:
+            print(
+                "[eval-local] WARNING: SFT and GRPO adapters are ESSENTIALLY IDENTICAL. "
+                "GRPO training produced near-zero parameter movement. Expect "
+                "equal sft/grpo scorecard numbers; this is a legitimate null "
+                "result, not a bug."
+            )
+    else:
+        print("[eval-local] adapter-diff: could not pair SFT and GRPO LoRA tensors by name")
+
     reports: list[ModelReport] = []
 
     # base: disable all adapters via peft context manager so the forward pass

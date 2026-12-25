@@ -55,9 +55,13 @@ Not designed for open-domain chat, code generation, or general reasoning.
 ## Methodology
 
 1. **SFT** on Mind2Web expert trajectories (LoRA rank=16, lr=5e-5, 3 epochs,
-   bf16).
+   bf16, per-device batch size 1, gradient accumulation 16 → effective
+   batch of 16, max_seq_len=10240).
 2. **GRPO** on top of the SFT checkpoint with the deterministic reward
-   function below (lr=1e-6, 500 steps, k=4 samples per prompt, KL beta=0.04).
+   function below (lr=1e-6, 500 steps, k=2 samples per prompt, KL beta=0.04,
+   per-device batch size 1, gradient accumulation 16, max_prompt_length=4096,
+   max_completion_length=32, gradient_checkpointing disabled so the KV
+   cache is active during generation).
 
 ## Reward function
 
