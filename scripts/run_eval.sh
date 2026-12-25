@@ -32,9 +32,12 @@ LOG_DIR="$RESULTS_DIR/vllm-logs"
 mkdir -p "$LOG_DIR"
 
 wait_for_vllm() {
+  # Python-urllib health check so the image does not need `curl` installed.
+  # The modal_train image did not apt-install curl, which silently failed
+  # every poll of the old `curl -fsS ...` version and tripped the deadline.
   local deadline=$(( SECONDS + HEALTH_TIMEOUT ))
   while [ "$SECONDS" -lt "$deadline" ]; do
-    if curl -fsS "$BASE_URL/models" > /dev/null 2>&1; then
+    if python -c "import sys, urllib.request; urllib.request.urlopen('${BASE_URL}/models', timeout=3).read(1); sys.exit(0)" > /dev/null 2>&1; then
       return 0
     fi
     sleep 5
