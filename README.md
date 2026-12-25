@@ -181,15 +181,19 @@ GRPO specifics: 4 samples per prompt, group-relative advantage, KL beta=0.04, re
 
 ## Phase 1 measured results
 
-Populated in a follow-up PR after the real training run finishes. Placeholder table:
+Scored on 500 held-out Mind2Web trajectories via the peft + transformers local eval path (`scripts/eval_local.py`), greedy decode.
 
-| Model | Exact-match % | Partial-credit % | Avg reward |
-|---|---|---|---|
-| Qwen2.5-1.5B base | TBD | TBD | TBD |
-| + SFT | TBD | TBD | TBD |
-| + GRPO | TBD | TBD | TBD |
+| Model | Exact-match % | Partial-credit % | Syntactic % | Avg reward |
+|---|---|---|---|---|
+| Qwen2.5-1.5B base | 0.60% | 68.60% | 69.20% | 0.132 |
+| + SFT | 21.20% | 70.80% | 92.00% | 0.309 |
+| + GRPO | 21.80% | 70.20% | 92.00% | 0.313 |
 
-**If GRPO does not improve over SFT**, this section documents the null result honestly instead of forcing a positive number.
+**Findings:**
+
+1. **SFT delivered a 35x exact-match improvement over base** (0.60% to 21.20%). Syntactic validity rose from 69% to 92%, confirming the base model produces malformed actions ~31% of the time even with the prompt grammar specified; SFT teaches the output format.
+2. **GRPO null result.** GRPO's exact-match of 21.80% is a +0.6 pp delta over SFT, which is 3 extra correct predictions on 500 rows: statistically indistinguishable from noise. This matches the GRPO training trace (reward signal 0.001-0.012 across all 500 steps = near-zero gradient). The policy barely moved from its SFT initialization, which is the expected outcome under a sparse exact-match reward at 1.5B scale with KL beta=0.04 anchoring to the SFT distribution.
+3. **The GRPO null is a methodology finding, not a bug.** The reward signal was too sparse to drive policy updates. Phase 2 and Phase 3 address this via per-step composite reward (binary success + dense shaping, pre-coded in `src/reward/composite_reward.py`) and live-browser rollouts where task-completion reward provides a denser signal.
 
 ---
 
